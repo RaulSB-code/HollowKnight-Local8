@@ -46,16 +46,21 @@ internal static class SpawnSafety {
   for(int i=0;i<count;i++)if(Solid(casts[i].collider)&&casts[i].distance<nearest){nearest=casts[i].distance;floor=casts[i];}
   return floor.collider&&floor.normal.y>=.6f;
  }
- internal static bool Floor(CoopSession s,PlayerSlot p,Vector3 origin,out Vector3 result,Vector3? avoid=null){
+ internal static bool Floor(CoopSession s,PlayerSlot p,Vector3 origin,out Vector3 result,Vector3? avoid=null,bool arrival=false){
   result=Vector3.zero;
   if(s==null||p==null||!p.Hero)return false;
   Physics2D.SyncTransforms();var b=DuelGround.Body(p);Vector3 offset=b.center-p.Hero.transform.position;
   if(!Footprint(true,p,origin,offset,b.size,false))return false;
   float foot=b.extents.y-offset.y;
-  for(int i=0;i<=24;i++)for(int side=0;side<(i==0?1:2);side++){
+  for(int i=0;i<=(arrival?3:24);i++)for(int side=0;side<(i==0?1:2);side++){
    float x=origin.x+i*(side==0?1:-1);RaycastHit2D hit;
-   if(!FloorHit(new Vector2(x,origin.y+3f),20f,out hit))continue;
+   // Top entrances such as Town -> Crossroads_01 can be more than
+   // 20 units above the floor. Start inside the verified clear body so
+   // a ceiling over the spawn cannot intercept the downward ray.
+   float startY=arrival?origin.y+offset.y:origin.y+3f;
+   if(!FloorHit(new Vector2(x,startY),arrival?startY:20f,out hit))continue;
    var at=new Vector3(x,hit.point.y+foot+.06f,origin.z);
+   if(arrival&&!ArenaGather.Allows(at))continue;
    if(avoid.HasValue&&Vector2.Distance(at,avoid.Value)<=3.5f||!s.IsSafe(at,p)||!Path(p,origin,at))continue;
    result=at;return true;
   }return false;
@@ -126,7 +131,11 @@ internal static class SpawnSafety {
   // A downed P1 can be the native arrival proxy while the living guests are
   // still parked. Only accept its validated current-room arrival, never its
   // corpse coordinates or an unchecked clamped fallback.
-  if(s.HasArrival&&s.Primary.Down&&ArenaGather.Allows(s.Arrival)&&s.IsSafe(s.Arrival,body)){at=s.Arrival;return true;}
+  if(s.HasArrival&&s.Primary.Down&&ArenaGather.Allows(s.Arrival)){
+   if(s.IsSafe(s.Arrival,body)){at=s.Arrival;return true;}
+   // The native proxy can finish in midair. Once hidden it cannot fall.
+   return Floor(s,body,s.Arrival,out at,arrival:true);
+  }
   return false;
  }
  internal static bool RestoreRescue(CoopSession s,EmergencyWarp.Trip trip){

@@ -28,7 +28,7 @@ internal static class VoteProbe {
  internal static void Reset(){Queued=0;}
  private static bool Holding(PlayerSlot p)=>false;
  private static bool CanDefer(CoopSession s,PlayerSlot p)=>s.Active;
- private static void Add(PlayerSlot p,string scene,Action commit,string entryGate=null,GameObject door=null){Queued++;}
+ private static void Add(PlayerSlot p,string scene,Action commit,string entryGate=null,GameObject door=null,bool canCancel=false,TransitionPoint edge=null){Queued++;}
 '''+method(votes,'internal static bool Direct(')+method(votes,'internal static bool Gate(')+method(votes,'private static bool BossFlow(')+method(votes,'private static bool DreamFlow(')+method(legacy,'internal static bool Direct(').replace('bool Direct(','bool LegacyDirect(')+'}}'
 with tempfile.TemporaryDirectory(prefix='local8-community-report-') as directory:
  out=Path(directory);(out/'Extracted.cs').write_text(code)

@@ -41,8 +41,9 @@ internal void Dispatch(PlayerSlot p2) {
 }
 }
 internal static class ProductionHud {
-''' + block(hud, 'private static string Status(') + '''
+''' + block(hud, 'private static string Status(') + block(hud, 'private static string WaitHint(') + '''
 internal static string Label(PlayerSlot p,Local8Runtime plugin)=>Status(p,plugin);
+internal static string WaitLine(PlayerSlot p)=>WaitHint(p);
 }}
 '''
 with tempfile.TemporaryDirectory(prefix='local8-respawn-tests-') as temporary:

@@ -36,6 +36,30 @@ internal static class RoomWaitArt
 		}
 	}
 
+	private static Font caption;
+	private static string captionLang;
+
+	internal static Font CaptionFont(string lang)
+	{
+		if (caption && lang == captionLang) return caption;
+		captionLang = lang;
+		caption = null;
+		bool cjk = lang == "ZH" || lang == "JA" || lang == "KO";
+		string sample = UiLocalization.Get("hud.waiting_bar") + UiLocalization.Get("wait.return") + " · [RB] 1/2";
+		int best = int.MinValue;
+		foreach (var candidate in Resources.FindObjectsOfTypeAll<Font>())
+		{
+			if (!candidate) continue;
+			string name = candidate.name.ToLowerInvariant();
+			int score = name.Contains("perpetua") ? 50 : name.Contains("trajanpro-regular") ? 20 : 0;
+			if (name.Contains("notoserif") && (cjk || lang == "RU")) score = 80;
+			foreach (char c in sample)
+				if (!char.IsWhiteSpace(c) && !candidate.HasCharacter(c)) score -= 100;
+			if (score > best) { best = score; caption = candidate; }
+		}
+		return caption;
+	}
+
 	internal static void Draw(Rect area)
 	{
 		if (!tried)
@@ -86,6 +110,8 @@ internal static class RoomWaitArt
 		frame = null;
 		tried = false;
 		gameFont = null;
+		caption = null;
+		captionLang = null;
 		searchedFont = false;
 	}
 }

@@ -149,7 +149,7 @@ internal static class Controls
 		{
 			if (requested)
 			{
-				Plugin.Self.Notice("El sistema de mandos aun no esta listo.");
+				Plugin.Self.Notice(UiLocalization.Get("notice.input"));
 			}
 			return;
 		}
@@ -157,7 +157,7 @@ internal static class Controls
 		{
 			if (requested)
 			{
-				Plugin.Self.Notice("DirectInput activo. vJoy detectados: " + VirtualCount + ". Comprueba vJoy y su alimentador si faltan.");
+				Plugin.Self.Notice(string.Format(UiLocalization.Get("notice.direct"), VirtualCount));
 			}
 			return;
 		}
@@ -165,7 +165,7 @@ internal static class Controls
 		{
 			if (requested)
 			{
-				Plugin.Self.Notice("vJoy ya esta detectado: " + VirtualCount + " dispositivo(s). Puedes unirlos desde F8.");
+				Plugin.Self.Notice(string.Format(UiLocalization.Get("notice.virtual"), VirtualCount));
 			}
 			return;
 		}
@@ -178,7 +178,7 @@ internal static class Controls
 				Diagnostics.Write("VJOY DirectInput no disponible: " + string.Join("; ", list.ToArray()));
 				if (requested)
 				{
-					Plugin.Self.Notice("El lector DirectInput no esta disponible. Mira Local8-Logs.");
+					Plugin.Self.Notice(UiLocalization.Get("notice.direct_error"));
 				}
 				return;
 			}
@@ -188,7 +188,7 @@ internal static class Controls
 			Diagnostics.Write("VJOY DirectInput activado: lector nativo InControl, sin reemplazar los controles del juego.");
 			if (requested)
 			{
-				Plugin.Self.Notice("Buscando vJoy. Espera unos segundos y vuelve a abrir F8.");
+				Plugin.Self.Notice(UiLocalization.Get("notice.scanning"));
 			}
 		}
 		catch (Exception ex)
@@ -197,7 +197,7 @@ internal static class Controls
 			Diagnostics.Throttled("VJOY DirectInput", ex);
 			if (requested)
 			{
-				Plugin.Self.Notice("No se pudo iniciar DirectInput. Mira Local8-Logs.");
+				Plugin.Self.Notice(UiLocalization.Get("notice.direct_error"));
 			}
 		}
 	}
@@ -311,7 +311,7 @@ internal static class Controls
 	{
 		slot.Device = device ?? InputDevice.Null;
 		slot.DeviceKey = Key(slot.Device);
-		slot.DeviceName = ((slot.Device == InputDevice.Null) ? "Teclado" : Label(slot.Device));
+		slot.DeviceName = ((slot.Device == InputDevice.Null) ? UiLocalization.Get("input.keyboard") : Label(slot.Device));
 		slot.Connected = slot.Device == InputDevice.Null || slot.Device.IsAttached;
 		if (slot.Actions != null)
 		{
@@ -732,6 +732,24 @@ internal static class Controls
 		{
 			action.AddBinding(new UnknownDeviceBindingSource(new UnknownDeviceControl((InputControlType)(499 + number), InputRangeType.ZeroToOne)));
 		}
+	}
+
+	// Native button resets can leave keyboard-only directions on an
+	// already filtered pad, without changing the original action set.
+	internal static bool LostDirections(PlayerSlot slot)
+	{
+		if (slot.Actions == null || !slot.OwnsActions || IsKeyboard(slot.Device)
+			|| !slot.Device.IsAttached || UnknownVJoy(slot.Device)) return false;
+		var a = slot.Actions;
+		return a.Device != slot.Device || !HasPad(a.left) || !HasPad(a.right)
+			|| !HasPad(a.up) || !HasPad(a.down);
+	}
+
+	private static bool HasPad(PlayerAction action)
+	{
+		foreach (var binding in action.Bindings)
+			if (binding is DeviceBindingSource || binding is UnknownDeviceBindingSource) return true;
+		return false;
 	}
 
 	private static void EnsureControllerFallback(HeroActions a)

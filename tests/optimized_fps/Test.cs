@@ -28,6 +28,13 @@ static class Test {
   Check(Obj.TransformReads==0&&Obj.IdReads==0,"cache avoids repeated Transform/GetInstanceID APIs");
   var none=new GameObject();s.Resolve(none);Obj.TransformReads=0;Obj.IdReads=0;for(int i=0;i<100000;i++)Check(s.Resolve(none)==null,"steady unowned answer");
   Check(Obj.TransformReads==0&&Obj.IdReads==0,"stable negative avoids repeated native lookups");
+  // Repeated fresh frames must not allocate a closure per owner miss.
+  var unowned=new GameObject();var component=unowned.transform;
+  for(int i=0;i<100;i++){Time.frameCount++;s.Resolve(component);}
+  long start=GC.GetAllocatedBytesForCurrentThread();
+  for(int i=0;i<10000;i++){Time.frameCount++;s.Resolve(component);}
+  long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
+  Check(bytes==0,"managed allocations on steady unowned frame misses: "+bytes);
   for(int i=0;i<9000;i++)s.Resolve(new GameObject());Check(s.Resolve(effect)==q,"bounded cache eviction retains answer");
   Console.WriteLine("Ownership: same answers as original resolver; same-frame reassignment, pending heroes, clone side effects, destruction and bounded eviction verified. Steady Transform/GetInstanceID lookups: 0 per 100000 cached queries.");
  }

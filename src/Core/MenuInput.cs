@@ -85,7 +85,7 @@ internal static class MenuInput
 		{
 			return key.ToString();
 		}
-		return "Mando: boton " + (int)(key - 330 + 1);
+		return string.Format(UiLocalization.Get("notice.button"), (int)(key - 330 + 1));
 	}
 
 	internal static void Set(KeyCode key)

@@ -134,30 +134,28 @@ internal static class VanillaHud
 		{
 			return;
 		}
-		if (scanned != Time.frameCount)
+		if (scanned == Time.frameCount && canvas == instance2.hudCanvas) return;
+		if (canvas != instance2.hudCanvas) { Restore(); canvas = instance2.hudCanvas; }
+		scanned = Time.frameCount;
+		if (Time.unscaledTime >= nextDiscovery || canvasChildren != canvas.transform.childCount)
 		{
-			if (canvas != instance2.hudCanvas) { Restore(); canvas = instance2.hudCanvas; }
-			scanned = Time.frameCount;
-			if (Time.unscaledTime >= nextDiscovery || canvasChildren != canvas.transform.childCount)
+			nextDiscovery = Time.unscaledTime + .5f; canvasChildren = canvas.transform.childCount;
+			vitalRoots.Clear(); renderers.Clear();
+			canvas.GetComponentsInChildren(includeInactive: true, renderers);
+			foreach (Renderer renderer in renderers)
 			{
-				nextDiscovery = Time.unscaledTime + .5f; canvasChildren = canvas.transform.childCount;
-				vitalRoots.Clear(); renderers.Clear();
-				canvas.GetComponentsInChildren(includeInactive: true, renderers);
-				foreach (Renderer renderer in renderers)
-				{
-					if (!renderer) continue;
-					Transform root = Vitals(renderer.transform, canvas.transform);
-					if (root && !vitalRoots.Contains(root)) vitalRoots.Add(root);
-				}
+				if (!renderer) continue;
+				Transform root = Vitals(renderer.transform, canvas.transform);
+				if (root && !vitalRoots.Contains(root)) vitalRoots.Add(root);
 			}
-			// Still scan the actual health/soul roots every frame. Newly created
-			// damage masks are hidden immediately, without walking all inventory,
-			// journal, map and shop renderers on every camera pass.
-			foreach (Transform root in vitalRoots) if (root) Collect(root);
 		}
+		// Still scan the actual health/soul roots every frame. Newly created
+		// damage masks are hidden immediately, without walking all inventory,
+		// journal, map and shop renderers on every camera pass.
+		foreach (Transform root in vitalRoots) if (root) Collect(root);
 		foreach (KeyValuePair<Renderer, bool> item in hidden)
 		{
-			if ((bool)item.Key)
+			if (item.Key && !item.Key.forceRenderingOff)
 			{
 				item.Key.forceRenderingOff = true;
 			}

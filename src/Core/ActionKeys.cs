@@ -18,15 +18,19 @@ internal static class ActionKeys
 
 	internal static string PvpLabel => KeyLabel(Pvp);
 
-	internal static string ButtonLabel => (new string[4] { "RB", "Start", "LB", "R3" })[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)];
+	private static readonly string[] buttonLabels = { "RB", "Start", "LB", "R3" };
+	private static readonly int[] vjoyButtons = { 8, 8, 5, 10 };
+	internal static string ButtonLabel => buttonLabels[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)];
 
-	internal static InputControlType RescueControl => (new InputControlType[4]
+	private static readonly InputControlType[] rescueControls =
 	{
 		InputControlType.RightBumper,
 		InputControlType.Start,
 		InputControlType.LeftBumper,
 		InputControlType.RightStickButton
-	})[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)];
+	};
+
+	internal static InputControlType RescueControl => rescueControls[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)];
 
 	private static KeyCode Parse(string value, KeyCode fallback)
 	{
@@ -47,7 +51,36 @@ internal static class ActionKeys
 		return text.Substring(5);
 	}
 
-	internal static bool Held(PlayerSlot p)
+	internal static string RescueBinding(PlayerSlot p)
+	{
+		if (!Controls.IsKeyboard(p.Device))
+		{
+			if (Controls.IsVJoy(p.Device) && p.Device.IsUnknown)
+				return string.Format(UiLocalization.Get("notice.button"), vjoyButtons[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)]);
+			return ButtonLabel;
+		}
+		if (p.Index == 0) return RescueLabel;
+		var bindings = p.Actions?.paneRight?.Bindings;
+		if (bindings != null)
+			for (int i = 0; i < bindings.Count; i++)
+				if (bindings[i] is KeyBindingSource key)
+				{
+					// InControl names the top-row Key6 "Num 6". Distinguish
+					// it from the real numeric keypad in the rescue prompt.
+					var combo = key.Control;
+					if (combo.IncludeCount == 1 && combo.ExcludeCount == 0)
+					{
+						var code = combo.GetInclude(0);
+						if (code >= Key.Key0 && code <= Key.Key9) return (code - Key.Key0).ToString();
+						if (code >= Key.Pad0 && code <= Key.Pad9) return "Num " + (code - Key.Pad0);
+						if (code == Key.PadPeriod) return "Num .";
+					}
+					return key.Name;
+				}
+		return null;
+	}
+
+	internal static bool Held(PlayerSlot p, bool physical = false)
 	{
 		if (p != null && p.Connected && Capturing == 0 && !MenuInput.Waiting && Application.isFocused)
 		{
@@ -55,7 +88,7 @@ internal static class ActionKeys
 			{
 				if (Controls.IsVJoy(p.Device) && p.Device.IsUnknown)
 				{
-					int num = (new int[4] { 8, 8, 5, 10 })[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)];
+					int num = vjoyButtons[Mathf.Clamp(Local8Mod.Settings.RescueButton, 0, 3)];
 					if (p.Device.NumUnknownButtons >= num)
 					{
 						return p.Device.GetControl((InputControlType)(499 + num)).IsPressed;
@@ -70,7 +103,11 @@ internal static class ActionKeys
 			}
 			if (p.Actions != null)
 			{
-				return p.Actions.paneRight.IsPressed;
+				// Pump clears actions while a door is holding this player.
+				if (!physical && !TransitionVote.Holding(p)) return p.Actions.paneRight.IsPressed;
+				var bindings = p.Actions.paneRight.Bindings;
+				for (int i = 0; i < bindings.Count; i++)
+					if (bindings[i] is KeyBindingSource key && key.GetState(InputDevice.Null)) return true;
 			}
 		}
 		return false;

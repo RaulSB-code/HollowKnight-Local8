@@ -1849,26 +1849,14 @@ internal static class Hooks
 				enemy = true;
 			}
 		}
-		PlayerSlot playerSlot2 = playerSlot;
-		GameObject gameObject = fsm.GameObject;
-		if ((bool)gameObject && InvariantText.Lower(gameObject.name).Contains("soul"))
+		// A soul pickup only needs a proximity fallback when no earlier
+		// route found an owner. Reading Unity object names allocates strings.
+		if (playerSlot == null && fsm.GameObject && InvariantText.Lower(fsm.GameObject.name).Contains("soul"))
 		{
-			if (playerSlot2 == null)
-			{
-				playerSlot2 = session.Nearest(fsm.GameObject.transform.position);
-				if (playerSlot2 == null)
-				{
-					goto IL_018a;
-				}
-				playerSlot = playerSlot2;
-				playerSlot2 = playerSlot;
-				enemy = true;
-			}
-			playerSlot = playerSlot2;
+			playerSlot = session.Nearest(fsm.GameObject.transform.position);
+			if (playerSlot != null) enemy = true;
 		}
-		goto IL_018a;
-		IL_018a:
-		return SharedAcquisition.Route(playerSlot2, fsm);
+		return SharedAcquisition.Route(playerSlot, fsm);
 	}
 
 	internal static void ClearSceneCache()
@@ -2030,7 +2018,7 @@ internal static class Hooks
 		{
 			return false;
 		}
-		if (session != null && session.Resolve(self) == p && self.Name == "Spell Control" && (p.Reviving || (!p.FocusReleased && p.Actions != null && p.Actions.cast.IsPressed)))
+		if (flag && self.Name == "Spell Control" && (p.Reviving || (!p.FocusReleased && p.Actions != null && p.Actions.cast.IsPressed)))
 		{
 			return false;
 		}

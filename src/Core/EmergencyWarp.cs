@@ -48,6 +48,12 @@ internal static class EmergencyWarp
 		return false;
 	}
 
+	internal static void Consume(PlayerSlot p)
+	{
+		held[p.Index] = 0f;
+		released[p.Index] = false;
+	}
+
 	internal static bool Holding(PlayerSlot p)
 	{
 		if (ActionKeys.Held(p) && !PvpMatch.Running)
@@ -83,7 +89,7 @@ internal static class EmergencyWarp
 		{
 			int index = player.Index;
 			Trip trip = trips[index];
-			bool flag = ActionKeys.Held(player);
+			bool flag = ActionKeys.Held(player, physical: !released[index]);
 			if (trip == null && flag && FlowerRules.BlocksModTeleport(player))
 			{
 				held[index] = 0f;

@@ -37,7 +37,8 @@ namespace KO.HollowKnight8 {
  internal static class PvpMatch {internal static bool Running;}
  internal static class PvpArena {internal static bool Active;}
  internal static class EmergencyWarp {internal static readonly HashSet<PlayerSlot> Trips=new();internal static bool Active(PlayerSlot p)=>Trips.Contains(p);internal static void Cancel(PlayerSlot p)=>Trips.Remove(p);}
- internal static class TransitionVote {internal static readonly HashSet<PlayerSlot> Entrants=new();internal static bool Holding(PlayerSlot p)=>Entrants.Contains(p);}
+ internal static class ActionKeys {internal static string Key="RB";internal static string RescueBinding(PlayerSlot p)=>Key;}
+ internal static class TransitionVote {internal static bool CanLeaveDoor(PlayerSlot p)=>Holding(p);internal static readonly HashSet<PlayerSlot> Entrants=new();internal static bool Holding(PlayerSlot p)=>Entrants.Contains(p);}
  internal static class RadianceAscentCheckpoint {
   internal static bool Refuse;internal static UnityEngine.Vector3? Highest;
   internal static bool BeforeRecovery(CoopSession s,PlayerSlot p,ref UnityEngine.Vector3? at){if(Refuse)return false;if(Highest.HasValue)at=Highest;return true;}

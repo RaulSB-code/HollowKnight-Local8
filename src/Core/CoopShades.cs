@@ -158,7 +158,7 @@ internal static class CoopShades
 				UnityEngine.Object.Destroy(gameObject2);
 			}
 			Diagnostics.Throttled("SHADE SPAWN", ex);
-			self.Notice("No se pudo crear la Sombra. El resto del mod sigue activo; envia el log.");
+			self.Notice(UiLocalization.Get("notice.shade"));
 		}
 		finally
 		{

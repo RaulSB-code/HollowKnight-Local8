@@ -23,7 +23,7 @@ namespace UnityEngine {
   internal Transform transform{get{TransformReads++;return Node;}}
   internal GameObject(Transform parent=null){Node=new Transform{gameObject=this,parent=parent};Components.Add(Node);if(parent!=null)parent.Children.Add(Node);}
   internal T AddComponent<T>()where T:Component,new(){var c=new T{gameObject=this};Components.Add(c);return c;}
-  internal T GetComponent<T>()where T:Component=>Components.OfType<T>().FirstOrDefault(c=>c.Alive);
+  internal T GetComponent<T>()where T:Component {foreach(var c in Components)if(c is T match && match.Alive)return match;return null;}
   internal T[] GetComponentsInChildren<T>(bool includeInactive)where T:Component{
    var l=new List<T>();void Walk(Transform t){l.AddRange(t.gameObject.Components.OfType<T>());foreach(var x in t.Children)Walk(x);}Walk(Node);return l.ToArray();
   }

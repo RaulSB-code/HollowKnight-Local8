@@ -2,6 +2,12 @@
 
 Public changes to Hollow Knight 8-Player Co-op.
 
+## v0.11.3 - 2026-12-14
+
+- Tap Dream Rescue to cancel a pending room exit. The localized waiting prompt shows the relevant keys or buttons.
+- Fix room transitions when P1 is down, controller conflicts and incorrect Custom Knight textures during animations.
+- Improve SOUL reserve handling and reduce repeated lookups during play.
+
 ## v0.11.2 - 2026-10-24
 
 - Correct shared controller configuration resets, P1 movement/input isolation, controller/keyboard selection and lobby joining.

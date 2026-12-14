@@ -423,13 +423,13 @@ internal static class Charms
 			}
 			if (flag && id >= 23 && id <= 25 && data.GetBool("brokenCharm_" + id))
 			{
-				Plugin.Self.Notice("Repara este amuleto antes de equiparlo.");
+				Plugin.Self.Notice(UiLocalization.Get("notice.repair"));
 				return;
 			}
 			int cost = Math.Max(0, data.GetInt("charmCost_" + id));
 			if (flag && !CoopRules.CanEquip(p.Charms.Used, cost, data.charmSlots, data.canOvercharm))
 			{
-				Plugin.Self.Notice("No quedan muescas suficientes.");
+				Plugin.Self.Notice(UiLocalization.Get("notice.notches"));
 				return;
 			}
 			using (PlayerContext.Enter(p))

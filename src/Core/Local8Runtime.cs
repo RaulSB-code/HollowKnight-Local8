@@ -75,7 +75,7 @@ public sealed class Local8Runtime : MonoBehaviour
 
 	private CursorLockMode previousCursorLock;
 
-	internal string Message = "Entra en una partida. START en otro mando para unirse; F8 abre el panel.";
+	internal string Message = string.Empty;
 
 	internal float MessageUntil;
 
@@ -393,7 +393,7 @@ public sealed class Local8Runtime : MonoBehaviour
 			Local8Mod.Instance.LogError(ex);
 		}
 		Diagnostics.Write("FATAL " + ex);
-		Notice(ReleaseInfo.Label + " detenido por un error. Envia la carpeta Local8-Logs.");
+		Notice(string.Format(UiLocalization.Get("notice.stopped"), ReleaseInfo.Label));
 		if (Session != null)
 		{
 			Session.Dispose();

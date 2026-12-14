@@ -138,7 +138,7 @@ internal static class Diagnostics
 		GUIUtility.systemCopyBuffer = Folder ?? Path.Combine(Application.persistentDataPath, "Local8-Logs");
 		if ((bool)Plugin.Self)
 		{
-			Plugin.Self.Notice("Ruta de logs copiada. Pegala en el Explorador de archivos.");
+			Plugin.Self.Notice(UiLocalization.Get("notice.logs"));
 		}
 	}
 

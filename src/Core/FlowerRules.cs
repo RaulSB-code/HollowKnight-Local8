@@ -167,7 +167,7 @@ internal static class FlowerRules
 			Local8Runtime self = Plugin.Self;
 			if (self != null)
 			{
-				self.Notice("P" + (p.Index + 1) + " lleva la Flor Palida: el teleporte de Local8 esta bloqueado.");
+				self.Notice(string.Format(UiLocalization.Get("notice.flower"), p.Index + 1));
 			}
 			Diagnostics.Write("FLOWER teleport blocked P" + (p.Index + 1));
 		}

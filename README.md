@@ -1,20 +1,18 @@
 # Hollow Knight 8-Player Co-op
 
-**Version: v0.11.2 · DLL/ModLinks version: 0.11.2.0**
+**Version: v0.11.3 · DLL/ModLinks version: 0.11.3.0**
 
 Local cooperative multiplayer for **2–8 players** inside one Hollow Knight game. Players share the world, enemies, bosses and story progression while keeping their own controls, health, SOUL, charms, optional roles, profiles and supported Custom Knight skins.
 
 Target: **Hollow Knight 1.5.78.11833** with its matching **Hollow Knight Modding API**.
 
-## What is new in v0.11.2
+## What is new in v0.11.3
 
-- Fix controller conflicts when other players join, keyboard/controller reassignment and reconnection.
-- Improve enemy detection, Hornet's first encounter, room transitions, stag travel and safe recovery from hazards or falling platforms.
-- Share SOUL totem and Lifeblood rewards with nearby players, and preserve fight music when one player falls.
-- Open co-op settings from the title screen. New saves display the panel key once, in all ten supported languages.
-- Add optional subtle health/hazard feedback and preserve the existing companion ending animation.
+- Tap Dream Rescue to return to the room while waiting at a door or exit. The prompt shows the assigned controls for up to two waiting players.
+- Fix a transition freeze when P1 is down and another player leaves the room.
+- Fix Custom Knight animation glitches and controller conflicts.
 
-See the [release notes](docs/RELEASE_NOTES_v0.11.2.md) and [validation](docs/VALIDATION_v0.11.2.md).
+See the [release notes](docs/RELEASE_NOTES_v0.11.3.md) and [validation](docs/VALIDATION_v0.11.3.md).
 
 ## Previous major update: v0.11.0
 
@@ -30,9 +28,9 @@ See the [v0.11.0 release notes](docs/RELEASE_NOTES_v0.11.0.md), [changelog](CHAN
 
 ## Installation
 
-Install the matching Modding API, then extract **HollowKnightLocal8-v0.11.2.zip** into the existing mod folder under the game's `Mods` directory. Replace the old DLL; do not keep multiple versions installed. Existing settings and saves are retained.
+Install the matching Modding API, then extract **HollowKnightLocal8-v0.11.3.zip** into the existing mod folder under the game's `Mods` directory. Replace the old DLL; do not keep multiple versions installed. Existing settings and saves are retained.
 
-The installation ZIP contains only **HollowKnightLocal8.dll**. All mod-owned artwork and translations are embedded. [Download v0.11.2](https://github.com/RaulSB-code/HollowKnight-Local8/releases/download/v0.11.2/HollowKnightLocal8-v0.11.2.zip).
+The installation ZIP contains only **HollowKnightLocal8.dll**. All mod-owned artwork and translations are embedded. [Download v0.11.3](https://github.com/RaulSB-code/HollowKnight-Local8/releases/download/v0.11.3/HollowKnightLocal8-v0.11.3.zip).
 
 For Lumafly, search **Hollow Knight 8-Player Co-op**. The catalog follows ModLinks; a newly published GitHub version appears there after its update request is merged. See [installation](docs/INSTALLATION.md).
 
@@ -56,11 +54,11 @@ In **F8 → Game → Performance**, use Automatic or select a preset. The recomm
 
 **Custom Knight** has dedicated integration for individual skins. **Enemy HP Bar** is useful for shared fights. Neither is required. Custom-charm providers and **Pale Court** have additional handling, but larger content mods and unusual scripted scenes remain experimental. See [compatibility](docs/COMPATIBILITY.md).
 
-The 37 controlled regression suites cover input isolation, controller layouts/reset/reconnect, enemy sensors, interactions, party rewards, room voting, safe placement, Hornet, ending cleanup and all ten UI languages. The release DLL is rebuilt from the complete source and checked against a clean reconstruction. These tests do not run a complete native Unity campaign or physical controllers.
+The 38 controlled regression suites cover input isolation, controller layouts/reset/reconnect, enemy sensors, interactions, party rewards, room voting, safe placement, Hornet, ending cleanup and all ten UI languages. The release DLL is rebuilt from the complete source and checked against a clean reconstruction. These tests do not run a complete native Unity campaign or physical controllers.
 
 Custom Knight body/HUD skins are supported, but some attack and particle effects can still use its globally selected skin. Pale Court and larger content mods remain experimental.
 
-[Build instructions](docs/BUILDING.md) · [source notes](docs/SOURCE_NOTES.md) · [release verification](docs/VALIDATION_v0.11.2.md)
+[Build instructions](docs/BUILDING.md) · [source notes](docs/SOURCE_NOTES.md) · [release verification](docs/VALIDATION_v0.11.3.md)
 
 [Report bugs](https://github.com/RaulSB-code/HollowKnight-Local8/issues) with the version, game version, player count, other mods, scene, reproduction steps and relevant log.
 

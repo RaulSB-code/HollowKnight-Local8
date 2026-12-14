@@ -1,0 +1,21 @@
+    <Manifest>
+        <Name>Hollow Knight 8-Player Co-op</Name>
+        <DisplayName>Hollow Knight 8-Player Co-op</DisplayName>
+        <Description>Local co-op for up to 8 players, with independent controls, charms and roles, shared progression, and configurable PvP arenas.</Description>
+        <Version>0.11.3.0</Version>
+        <Link SHA256="1E3E3094B2CA4DDD81F80BB6D423E3E338792BC8D72E4570D1DF37B598823EAE"><![CDATA[https://github.com/RaulSB-code/HollowKnight-Local8/releases/download/v0.11.3/HollowKnightLocal8-v0.11.3.zip]]></Link>
+        <Dependencies />
+        <Repository><![CDATA[https://github.com/RaulSB-code/HollowKnight-Local8]]></Repository>
+        <ReadMe><![CDATA[https://raw.githubusercontent.com/RaulSB-code/HollowKnight-Local8/main/README.md]]></ReadMe>
+        <Issues><![CDATA[https://github.com/RaulSB-code/HollowKnight-Local8/issues]]></Issues>
+        <Integrations>
+            <Integration>Custom Knight</Integration>
+        </Integrations>
+        <Tags>
+            <Tag>Gameplay</Tag>
+            <Tag>LLM-Assisted</Tag>
+        </Tags>
+        <Authors>
+            <Author>RaulSB-code</Author>
+        </Authors>
+    </Manifest>

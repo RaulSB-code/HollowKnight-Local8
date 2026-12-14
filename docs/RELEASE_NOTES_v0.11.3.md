@@ -1,0 +1,1 @@
+Fixes a room transition freeze when P1 is down, Custom Knight animation issues, and controller conflicts. You can now tap Dream Rescue to leave a doorway or room exit before the group travels. The waiting prompt shows each player’s assigned button or key.

@@ -132,6 +132,31 @@ static class Test {
   s=Start();var actor=s.Players[0];var f=Door();var npc=new Fsm{Name="npc_control"};InteractionRouter.Seed(f.Fsm,actor,true);InteractionRouter.Seed(npc,s.Players[1],false);
   TransitionVote.Direct(s,actor,GameManager.instance,Info());Check(!InteractionRouter.Busy(f.Fsm)&&InteractionRouter.Busy(npc)&&InteractionRouter.ActivePlayer==s.Players[1],"completed door closed another actor's dialogue");
  }
+ static void Cancellation(){
+  for(int id=0;id<8;id++){
+   var s=Start(8);var p=s.Players[id];var door=Door();p.Rescue=true;
+   NativeEntry(s,p,door,Info());TransitionVote.Tick(s);
+   Check(TransitionVote.Holding(p)&&TransitionVote.CanLeaveDoor(p),"held rescue cancelled entry or hint missing");
+   p.Rescue=false;TransitionVote.Tick(s);Application.isFocused=false;TransitionVote.Tick(s);
+   Application.isFocused=true;p.Rescue=true;TransitionVote.Tick(s);
+   Check(TransitionVote.Holding(p),"focus return cancelled door");
+   p.Rescue=false;TransitionVote.Tick(s);GameManager.instance.isPaused=true;p.Rescue=true;TransitionVote.Tick(s);
+   GameManager.instance.isPaused=false;TransitionVote.Tick(s);
+   Check(TransitionVote.Holding(p),"paused rescue cancelled entry");
+   p.Rescue=false;TransitionVote.Tick(s);p.Rescue=true;Time.unscaledTime+=5;TransitionVote.Tick(s);
+   Check(!TransitionVote.Pending&&!TransitionVote.CanLeaveDoor(p)&&p.Consumed&&GameManager.instance.Loads==0,"rescue lost to timeout");
+   Check(!p.InputBlocked&&!p.Hero.Body.isKinematic&&!p.Hero.controlReqlinquished&&p.Hero.Renderers[0].enabled&&!p.Hero.Renderers[1].enabled,"door did not release actor");
+  }
+  var party=Start();var a=party.Players[0];var b=party.Players[1];
+  NativeEntry(party,a,Door(),Info());Time.unscaledTime+=3;NativeEntry(party,b,Door(),Info());
+  a.Rescue=true;TransitionVote.Tick(party);
+  Check(!TransitionVote.Holding(a)&&TransitionVote.Holding(b)&&TransitionVote.Progress==0&&GameManager.instance.Loads==0,"cancellation lost to final vote");
+  Time.unscaledTime+=5;TransitionVote.Tick(party);Check(GameManager.instance.Loads==1,"remaining vote never committed");
+  party=Start();a=party.Players[0];NativeEntry(party,a,Door(),Info());a.Hero=new();a.Rescue=true;
+  TransitionVote.Tick(party);Check(!TransitionVote.Pending&&!a.Consumed,"replaced hero inherited vote");
+  party=Start();a=party.Players[0];NativeEntry(party,a,Door(),Info());SceneManager.Name="Other";a.Rescue=true;
+  TransitionVote.Tick(party);Check(!TransitionVote.Pending&&!a.Consumed,"stale vote cancelled in another room");
+ }
  static void Exclusions(){
   foreach(string target in new[]{"Cinematic_Stag_travel","GG_Atrium","Dream_01"}){
    var s=Start();GameCameras.instance.cameraFadeFSM.SetState("Black");
@@ -140,7 +165,35 @@ static class Test {
   }
   var party=Start();SceneManager.Name="Cinematic_Stag_travel";Check(!TransitionVote.Direct(party,party.Players[0],GameManager.instance,Info("Town","door_stagExit")),"stag arrival entered party vote");
   party=Start();var collider=new Collider2D();var edge=new TransitionPoint{isADoor=false,targetScene="Next",entryPoint="left1"};int commits=0;
-  Check(TransitionVote.Gate(party,party.Players[0],edge,collider,()=>commits++),"ordinary edge did not defer");Check(TransitionVote.Gate(party,party.Players[1],edge,collider,()=>commits++),"second edge vote failed");TransitionVote.Tick(party);Check(commits==1&&!TransitionVote.Pending,"edge committed more than once");
+  Check(TransitionVote.Gate(party,party.Players[0],edge,collider,()=>commits++),"ordinary edge did not defer");Check(TransitionVote.CanLeaveDoor(party.Players[0]),"edge should offer cancellation");Check(TransitionVote.Gate(party,party.Players[1],edge,collider,()=>commits++),"second edge vote failed");TransitionVote.Tick(party);Check(commits==1&&!TransitionVote.Pending,"edge committed more than once");
  }
- static void Main(){NegativeControl();PartyDoors();GateAndLocks();FadesAndScope();TimingAndRelease();Exclusions();TransitionVote.Reset();RoomWaitVisibility.Uninstall();Console.WriteLine("PASS "+checks+" room-wait checks: test6 negative control, complete production vote, P1-P8 entry order, late/pre-existing fades, early join, exact door identity, locks, native fade commit, safety scopes, pause/reset/invalid voters and scripted/stag exclusions. Unity IO/loading are controlled doubles.");}
+ static void EdgeReturn(){
+  var s=Start(5);
+  var gate=new TransitionPoint{isADoor=false,targetScene="Next",entryPoint="left1",Collider=new Collider2D{bounds=new Bounds{center=new(0,2),extents=new(1,2)}}};
+  TransitionPoint.TransitionPoints.Add(gate);
+  var other=new Collider2D();
+  foreach(int i in new[]{3,0,2}){
+   var p=s.Players[i];p.HasSafePoint=true;p.SafePoint=new(5+i,2);p.HasPreviousSafePoint=true;p.PreviousSafePoint=new(11+i,2);
+   p.Hero.transform.position=new(0,2,i);
+   Check(TransitionVote.Gate(s,p,gate,other,()=>throw new Exception("cancelled gate committed")),"gate not captured");
+   p.SafePoint=new(30,2);
+  }
+  TransitionVote.Tally(out int waiting,out int total);Check(waiting==3&&total==5,"waiting count capped at visible hints");
+  s.Players[4].Connected=false;TransitionVote.Tally(out waiting,out total);Check(waiting==3&&total==4,"disconnected participant counted");
+  TransitionVote.Prompts(out var a,out var b);Check(a==s.Players[3]&&b==s.Players[0],"prompts must use arrival order");
+  a.Rescue=true;TransitionVote.Tick(s);
+  Check(!TransitionVote.Holding(a)&&a.Consumed&&a.Hero.transform.position.x==8&&a.Hero.transform.position.z==3&&a.Hero.Body.velocity.x==0&&a.Hero.Body.velocity.y==0,"snapshot, depth or velocity lost");
+  Check(TransitionVote.Holding(b)&&b.InputBlocked&&b.Hero.transform.position.x==0,"another voter moved");
+  TransitionVote.Tally(out waiting,out total);Check(waiting==2&&total==4,"count stale after cancellation");
+  TransitionVote.Prompts(out a,out b);Check(a==s.Players[0]&&b==s.Players[2],"third voter did not replace first");
+  s.UnsafeX=5;a.Rescue=true;TransitionVote.Tick(s);
+  Check(!TransitionVote.Holding(a)&&a.Hero.transform.position.x==11,"unsafe checkpoint reused");
+  b.Rescue=true;TransitionVote.Tick(s);Check(!TransitionVote.Pending,"final cancel left a vote");
+  var q=s.Players[1];q.HasSafePoint=true;q.SafePoint=new(1.1f,2);q.Hero.transform.position=new(0,2);
+  TransitionVote.Gate(s,q,gate,other,()=>{});q.Rescue=true;TransitionVote.Tick(s);
+  Check(TransitionVote.Holding(q)&&!q.Consumed,"overlapping trigger returned player to edge");
+  s.Floor=true;q.Rescue=false;TransitionVote.Tick(s);q.Rescue=true;TransitionVote.Tick(s);
+  Check(!TransitionVote.Pending&&q.Hero.transform.position.x>2,"no fallback at room edge");
+ }
+ static void Main(){EdgeReturn();NegativeControl();PartyDoors();GateAndLocks();FadesAndScope();TimingAndRelease();Cancellation();Exclusions();TransitionVote.Reset();RoomWaitVisibility.Uninstall();Console.WriteLine("PASS "+checks+" room-wait checks: test6 negative control, complete production vote, P1-P8 entry order, late/pre-existing fades, early join, exact door identity, locks, native fade commit, safety scopes, pause/reset/invalid voters and scripted/stag exclusions. Unity IO/loading are controlled doubles.");}
 }

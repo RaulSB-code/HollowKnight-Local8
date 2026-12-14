@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace GlobalEnums {public enum HazardType {SPIKES,ACID,PIT}}
+namespace GlobalEnums {public enum GatePosition {door,left}public enum HazardType {SPIKES,ACID,PIT}}
 namespace UnityEngine {
  public class Object {public bool destroyed;public static implicit operator bool(Object o)=>o!=null&&!o.destroyed;}
  public class Component:Object {
@@ -47,7 +47,7 @@ public class HeroController:UnityEngine.Component {public UnityEngine.GameObject
 public static class Pool {public static UnityEngine.GameObject Spawn(this UnityEngine.GameObject prefab,UnityEngine.Vector3 at)=>prefab.Factory(at);}
 public class TransitionPoint {public string targetScene,entryPoint;public bool isADoor;}
 public class GameManager {
- public class SceneLoadInfo {public string SceneName,EntryGateName;public bool PreventCameraFadeOut,WaitForSceneTransitionCameraFade;public float EntryDelay;}
+ public class SceneLoadInfo {public GlobalEnums.GatePosition HeroLeaveDirection;public string SceneName,EntryGateName;public bool PreventCameraFadeOut,WaitForSceneTransitionCameraFade;public float EntryDelay;}
  public int Starts;public SceneLoadInfo Received;
  public void BeginSceneTransition(SceneLoadInfo info){Starts++;Received=info;}
 }

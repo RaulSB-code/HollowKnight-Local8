@@ -33,6 +33,11 @@ partial class NativeProbe
   foreach(int count in new[]{2,4,8})for(int i=0;i<count;i++)
   {
    var s=Party(count);var p=s.Players[i];var f=Totem();Hit(f,p);Check(SoulOrbRouting.Resolve(f)==p,"totem forgot actual accepted nail hitter");
+   Check(SoulOrbRouting.Resolve(Totem())==null,"same name leaked ownership to another totem");
+   f.GameObject.name="Pooled";f.Name="Other";
+   Check(SoulOrbRouting.Resolve(f)==null,"pooled totem retained its owner under a different name");
+   f.Name="Soul Totem";Check(SoulOrbRouting.Resolve(f)==p,"FSM-only totem identity lost");
+   f.GameObject.name="Soul Totem";
    var other=s.Players.First(q=>q!=p);var body=other.Hero.gameObject.Add<Collider2D>();body.gameObject.tag="Player";Check(SoulOrbRouting.Track(f,body)==null&&SoulOrbRouting.Resolve(f)==p,"walking past a totem stole its delayed reward");
    var o=Orb(SoulOrbRouting.Resolve(f));Check(o.target==p.Hero.transform,"native Start overwrote orb target with P1");o.transform.position=new(p.Hero.transform.position.x+10,0);var r=o.Zoom();Check(r.MoveNext()&&s.Players.All(q=>q.Vitals.Soul==0),"orb awarded soul before reaching its hitter");Context(s);
    o.transform.position=p.Hero.transform.position;Check(r.MoveNext()&&r.Current is WaitForSeconds wait&&Math.Abs(wait.Seconds-.4f)<.001,"native collection timing changed");Check(p.Vitals.Soul==2&&p.Hero.GetComponent<SpriteFlash>().SoulFlashes==1&&s.Players.Where(q=>q!=p).All(q=>q.Vitals.Soul==0&&q.Hero.GetComponent<SpriteFlash>().SoulFlashes==0),"soul and flash do not belong exclusively to hitter");Context(s);Check(!r.MoveNext()&&!o.gameObject.activeInHierarchy,"owned native orb did not recycle");Context(s);

@@ -210,10 +210,15 @@ internal sealed class CoopSession : IDisposable
 	private float readyAt;
 
 	private bool transitionProxy;
+	private int proxyOriginScene;
 
 	internal Vector3 Arrival;
 
-	internal bool HasArrival;
+	private HeroController arrivalHero;
+	private int arrivalScene;
+
+	internal bool HasArrival => arrivalHero && Primary?.Hero == arrivalHero
+		&& arrivalScene == UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
 
 	private int sceneEpoch;
 
@@ -289,7 +294,7 @@ internal sealed class CoopSession : IDisposable
 			GameManager instance = GameManager.instance;
 			if (Active && !TeamWipe && Primary != null && Primary.Down && (bool)instance && instance.IsGameplayScene())
 			{
-				return !instance.HasFinishedEnteringScene;
+				return transitionProxy || !instance.HasFinishedEnteringScene;
 			}
 			return false;
 		}
@@ -427,9 +432,12 @@ internal sealed class CoopSession : IDisposable
 				readyAt = Time.unscaledTime + 0.35f;
 				Diagnostics.Snapshot(this, "resume-roster");
 			}
-			if (transitionProxy && gm.HasFinishedEnteringScene)
+			// HasFinishedEnteringScene can still be true during ENTERING_LEVEL.
+			// Do not freeze the proxy before the native entrance callback.
+			if (transitionProxy && Gameplay && !Primary.Hero.cState.transitioning
+				&& proxyOriginScene != UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle)
 			{
-				RestoreTransitionProxy();
+				Entered(Primary.Hero);
 			}
 			TransitionVote.Tick(this);
 			Data = gm.playerData;
@@ -437,7 +445,7 @@ internal sealed class CoopSession : IDisposable
 			{
 				Primary.Capture(Data);
 			}
-			if (Primary.Down && Primary.RendererStates.Count == 0 && !TeamWipe && gm.HasFinishedEnteringScene)
+			if (Primary.Down && Primary.RendererStates.Count == 0 && !TeamWipe && !EntryProxy && gm.HasFinishedEnteringScene)
 			{
 				Hide(Primary);
 			}
@@ -537,6 +545,7 @@ internal sealed class CoopSession : IDisposable
 					perfPlayers = Players.Count;
 					perfMode = plugin.PerformanceMode.Value;
 					perfProfile = profile;
+					SkinBridge.ResetMetrics();
 				}
 				performanceFrames++;
 				if (Time.timeScale < 0.9f) slowedTimeFrames++;
@@ -548,7 +557,7 @@ internal sealed class CoopSession : IDisposable
 				if (Time.unscaledTime >= nextPerformanceLog)
 				{
 					float num = Mathf.Max(0.1f, Time.unscaledTime - performanceStart);
-					Diagnostics.Write("PERF players=" + Players.Count + " mode=" + (perfMode ? "reduced" : "full") + " fps_avg=" + Mathf.RoundToInt((float)performanceFrames / num) + " worst_ms=" + Mathf.RoundToInt(worstFrame * 1000f) + " frames_over_50ms=" + slowFrames + " gc0=" + (GC.CollectionCount(0) - gcCollections) + " frames_time_slowed=" + slowedTimeFrames + " reduce_hit_effects=" + plugin.ReduceHitEffects.Value + " " + PerformancePresets.Report(plugin) + " " + ImpactMetrics.Report() + " " + InteractionRouter.RoutingPerformance + " " + NativeEventSearch.Performance + " scene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+					Diagnostics.Write("PERF players=" + Players.Count + " mode=" + (perfMode ? "reduced" : "full") + " fps_avg=" + Mathf.RoundToInt((float)performanceFrames / num) + " worst_ms=" + Mathf.RoundToInt(worstFrame * 1000f) + " frames_over_50ms=" + slowFrames + " gc0=" + (GC.CollectionCount(0) - gcCollections) + " frames_time_slowed=" + slowedTimeFrames + " reduce_hit_effects=" + plugin.ReduceHitEffects.Value + " " + PerformancePresets.Report(plugin) + " " + ImpactMetrics.Report() + " " + SkinBridge.Report() + " " + InteractionRouter.RoutingPerformance + " " + NativeEventSearch.Performance + " scene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
 					performanceFrames = (slowFrames = 0);
 					slowedTimeFrames = 0;
 					worstFrame = 0f;
@@ -611,7 +620,7 @@ internal sealed class CoopSession : IDisposable
 						}
 						continue;
 					}
-					if (p2.Index > 0)
+					if (p2.Index > 0 || Players.Count > 1)
 					{
 						SoulReserve.Tick(p2);
 					}
@@ -623,7 +632,7 @@ internal sealed class CoopSession : IDisposable
 					{
 						p2.Vitals.AtBench = false;
 					}
-					if (Time.unscaledTime >= p2.NextSafeCheck)
+					if (Time.unscaledTime >= p2.NextSafeCheck && !TransitionVote.Holding(p2))
 					{
 						p2.NextSafeCheck = Time.unscaledTime + 0.3f;
 						SaveSafePoint(p2);
@@ -714,8 +723,12 @@ internal sealed class CoopSession : IDisposable
 				}
 			}
 			Vector3 position = player.Hero.transform.position;
-			position.z = (float)CoopRules.PlayerDepth(player.Index);
-			player.Hero.transform.position = position;
+			float depth = (float)CoopRules.PlayerDepth(player.Index);
+			if (position.z != depth)
+			{
+				position.z = depth;
+				player.Hero.transform.position = position;
+			}
 			if (player.Index > 0 && player.Ready)
 			{
 				PlayerLighting.Sync(Primary, player);
@@ -829,17 +842,17 @@ internal sealed class CoopSession : IDisposable
 	{
 		if (Players.Count >= 8)
 		{
-			plugin.Notice("El grupo ya tiene ocho jugadores.");
+			plugin.Notice(UiLocalization.Get("notice.full"));
 			return;
 		}
 		if (!CanJoin || Primary == null)
 		{
-			plugin.Notice("Espera a terminar la carga de la sala para unirte.");
+			plugin.Notice(UiLocalization.Get("notice.loading"));
 			return;
 		}
 		if (device != InputDevice.Null && Players.Any((PlayerSlot p) => p.Device == device))
 		{
-			plugin.Notice("Ese dispositivo ya esta asignado a un jugador.");
+			plugin.Notice(UiLocalization.Get("notice.taken"));
 			return;
 		}
 		if (device == InputDevice.Null)
@@ -879,6 +892,7 @@ internal sealed class CoopSession : IDisposable
 			}
 			if (num >= 4)
 			{
+				plugin.Notice(UiLocalization.Get("keyboard.limit"));
 				return;
 			}
 		}
@@ -911,7 +925,7 @@ internal sealed class CoopSession : IDisposable
 		}
 		Active = true;
 		playerSlot.InputBlocked = true;
-		plugin.Notice("P" + (playerSlot.Index + 1) + " conectado: " + playerSlot.DeviceName + ". Aparecera al reanudar y cerrar F8.");
+		plugin.Notice(string.Format(UiLocalization.Get("notice.joined"), playerSlot.Index + 1, playerSlot.DeviceName));
 		Diagnostics.Snapshot(this, "join-queued");
 	}
 
@@ -919,7 +933,7 @@ internal sealed class CoopSession : IDisposable
 	{
 		if (Players.Count >= 8)
 		{
-			plugin.Notice("El grupo ya tiene ocho jugadores.");
+			plugin.Notice(UiLocalization.Get("notice.full"));
 			return;
 		}
 		InputDevice inputDevice = Controls.Devices().FirstOrDefault((InputDevice d) => Players.All((PlayerSlot p) => p.Device != d));
@@ -929,7 +943,7 @@ internal sealed class CoopSession : IDisposable
 		}
 		if (inputDevice == null)
 		{
-			plugin.Notice("No hay dispositivos libres. Usa Asignar P1 en Teclado para liberar el primer mando.");
+			plugin.Notice(UiLocalization.Get("notice.free"));
 		}
 		else
 		{
@@ -940,19 +954,19 @@ internal sealed class CoopSession : IDisposable
 	private void RefreshBindings()
 	{
 		string signature = Controls.Signature(originalActions);
-		if (bindingSignature != null && signature != bindingSignature)
+		bool changed = bindingSignature != null && signature != bindingSignature;
+		foreach (PlayerSlot player in Players)
 		{
-			foreach (PlayerSlot player in Players)
-			{
-				HeroActions previous = player.Actions;
-				string reservation = player.DeviceKey;
-				bool awaitingPrimary = player == Primary && Controls.IsKeyboard(player.Device) && reservation != "Keyboard";
-				Controls.RebindPrimary(player, originalActions, player.Device);
-				if (awaitingPrimary) player.DeviceKey = reservation;
-				var game = GameManager.instance;
-				if (game && game.inputHandler && game.inputHandler.inputActions == previous)
-					game.inputHandler.inputActions = player.Actions;
-			}
+			if (!changed && !Controls.LostDirections(player)) continue;
+			HeroActions previous = player.Actions;
+			string reservation = player.DeviceKey;
+			bool awaitingPrimary = player == Primary && Controls.IsKeyboard(player.Device) && reservation != "Keyboard";
+			Controls.RebindPrimary(player, originalActions, player.Device);
+			if (awaitingPrimary) player.DeviceKey = reservation;
+			var game = GameManager.instance;
+			if (game && game.inputHandler && game.inputHandler.inputActions == previous)
+				game.inputHandler.inputActions = player.Actions;
+			if (!changed) Diagnostics.Write("INPUT repaired pad directions P" + (player.Index + 1));
 		}
 		bindingSignature = signature;
 	}
@@ -1047,7 +1061,7 @@ internal sealed class CoopSession : IDisposable
 		}
 		if (Primary.Down || Primary.Hazard)
 		{
-			plugin.Notice("Espera a que P1 reaparezca antes de quitar jugadores.");
+			plugin.Notice(UiLocalization.Get("notice.respawn"));
 			return;
 		}
 		TransitionVote.Reset();
@@ -1118,9 +1132,13 @@ internal sealed class CoopSession : IDisposable
 		// Do not retain a negative answer from before that initialization.
 		if (Cloning != null) { ownerQueries.Clear(); return ResolveUncached(obj); }
 		UnityEngine.Object source = obj as UnityEngine.Object;
-		if (!source) return ResolveUncached(obj);
+		if (ReferenceEquals(source, null)) return null;
 		PlayerSlot result;
-		if (ownerQueries.TryGet(source, Time.frameCount, out result)) return result;
+		// A negative result is still negative if Unity destroyed its object
+		// since the lookup. Only positive hits need the native lifetime check.
+		if (ownerQueries.TryGet(source, Time.frameCount, out result))
+			return result == null || !source ? null : result;
+		if (!source) return null;
 		result = ResolveUncached(obj);
 		if (result != null) ownerQueries.Store(source, result);
 		else
@@ -1181,7 +1199,15 @@ internal sealed class CoopSession : IDisposable
 		HeroController hero = component.GetComponentInParent<HeroController>();
 		if ((bool)hero)
 		{
-			value = Players.FirstOrDefault((PlayerSlot x) => x.Hero == hero);
+			// A captured predicate here allocates even on the much more
+			// frequent path where the queried object has no HeroController.
+			value = null;
+			foreach (var candidate in Players)
+			{
+				if (candidate.Hero != hero) continue;
+				value = candidate;
+				break;
+			}
 			if (value == null && Cloning != null && hero != Primary.Hero)
 			{
 				value = Cloning;
@@ -1543,7 +1569,7 @@ internal sealed class CoopSession : IDisposable
 		p.Hazard = false;
 		p.InputBlocked = true;
 		Retire(p);
-		plugin.Notice(p.Faulted ? ("P" + (p.Index + 1) + ": error repetido. F8 > Recuperar jugadores. Envia los logs.") : ("Recuperando P" + (p.Index + 1) + " sin desconectar el grupo. Error registrado."));
+		plugin.Notice(string.Format(UiLocalization.Get(p.Faulted ? "notice.fault" : "notice.recover"), p.Index + 1));
 	}
 
 	internal void RepairPlayers()
@@ -1561,7 +1587,7 @@ internal sealed class CoopSession : IDisposable
 				item.HazardUntil = Time.time;
 			}
 		}
-		plugin.Notice("Recuperacion solicitada; cierra F8 y reanuda la partida.");
+		plugin.Notice(UiLocalization.Get("notice.requested"));
 		Diagnostics.Snapshot(this, "manual-repair");
 	}
 
@@ -1582,7 +1608,7 @@ internal sealed class CoopSession : IDisposable
 			return;
 		}
 		sceneEpoch++;
-		HasArrival = false;
+		arrivalHero = null;
 		PvpMatch.SceneChanged();
 		ArenaGather.Reset();
 		EmergencyWarp.Reset();
@@ -1687,6 +1713,8 @@ internal sealed class CoopSession : IDisposable
 			player.RetryAt = 0f;
 			player.SpawnPending = false;
 			player.NextSafeCheck = 0f;
+			player.ReserveClock = 0f;
+			player.LastReserve = -1;
 			player.Vitals.AtBench = false;
 			player.WakeUntil = 0f;
 			if (player.Index > 0 && (bool)player.Hero)
@@ -1742,6 +1770,7 @@ internal sealed class CoopSession : IDisposable
 
 	internal void PrepareTransition(PlayerSlot entrant)
 	{
+		arrivalHero = null;
 		Charms.ReleaseNative();
 		PlayerSlot primary = Primary;
 		if (primary == null || !primary.Hero)
@@ -1759,6 +1788,7 @@ internal sealed class CoopSession : IDisposable
 		if (primary.Down && !TeamWipe)
 		{
 			transitionProxy = true;
+			proxyOriginScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
 			primary.Vitals.Health = 1;
 			Data.health = 1;
 			Diagnostics.Write("TRANSITION proxy P1 entrant=" + ((entrant == null) ? "unknown" : ("P" + (entrant.Index + 1))));
@@ -1779,10 +1809,11 @@ internal sealed class CoopSession : IDisposable
 
 	internal void Entered(HeroController hero)
 	{
-		if (Primary != null && !(hero != Primary.Hero))
+		if (hero && Primary != null && hero == Primary.Hero)
 		{
 			Arrival = hero.transform.position;
-			HasArrival = true;
+			arrivalHero = hero;
+			arrivalScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
 			if (transitionProxy)
 			{
 				RestoreTransitionProxy();
@@ -1836,7 +1867,7 @@ internal sealed class CoopSession : IDisposable
 		{
 			CoopShades.Spawn(this, p);
 		}
-		plugin.Notice(PvpMatch.Running ? ("P" + (p.Index + 1) + " eliminado de la ronda.") : ("P" + (p.Index + 1) + " caido. Reanimacion por Focus o banco."));
+		plugin.Notice(string.Format(UiLocalization.Get(PvpMatch.Running ? "notice.out" : "notice.down"), p.Index + 1));
 		Diagnostics.Write("DOWN P" + (p.Index + 1));
 		BenchPoseRecovery.Downed(p);
 		ArenaVisualRecovery.Downed(p);
@@ -2161,7 +2192,7 @@ internal sealed class CoopSession : IDisposable
 		if (!PartyDeath.TryBegin(this)) return;
 		TeamWipe = true;
 		CoopShades.Reset();
-		plugin.Notice("Equipo derrotado. Regresando al punto de reaparicion del juego.");
+		plugin.Notice(UiLocalization.Get("notice.wipe"));
 		foreach (PlayerSlot item in Players.Skip(1))
 		{
 			if ((bool)item.Hero)
@@ -2340,7 +2371,7 @@ internal sealed class CoopSession : IDisposable
 		PlayerSlot playerSlot = Players.FirstOrDefault((PlayerSlot p) => p.Alive && p.HasSafePoint);
 		if (playerSlot == null)
 		{
-			plugin.Notice("Espera a estar sobre suelo seguro.");
+			plugin.Notice(UiLocalization.Get("notice.ground"));
 			return;
 		}
 		foreach (PlayerSlot player in Players)
@@ -2467,6 +2498,8 @@ internal sealed class CoopSession : IDisposable
 
 	public void Dispose()
 	{
+		arrivalHero = null;
+		transitionProxy = false;
 		PlayerProfiles.Flush(this);
 		PlayerProfilesUI.Reset();
 		AdventureStats.ClearRoom();

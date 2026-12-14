@@ -68,7 +68,7 @@ internal sealed class PlayerContext : IDisposable
 		{
 			return null;
 		}
-		bool simple = !enemy && Current == null && p == session.Primary && (bool)instance && instance.hero_ctrl == p.Hero && HeroInstance.GetValue(null) == p.Hero && (bool)instance.inputHandler && instance.inputHandler.inputActions == p.Actions && InputHero.GetValue(instance.inputHandler) == p.Hero && InputState.GetValue(instance.inputHandler) == p.Hero.cState;
+		bool simple = !enemy && Current == null && p == session.Primary && (bool)instance && instance.hero_ctrl == p.Hero && ReferenceEquals(HeroInstance.GetValue(null), p.Hero) && (bool)instance.inputHandler && instance.inputHandler.inputActions == p.Actions && ReferenceEquals(InputHero.GetValue(instance.inputHandler), p.Hero) && InputState.GetValue(instance.inputHandler) == p.Hero.cState;
 		PlayerContext obj = ((pool.Count > 0) ? pool.Pop() : new PlayerContext());
 		obj.Begin(p, enemy, simple);
 		return obj;
@@ -133,24 +133,21 @@ internal sealed class PlayerContext : IDisposable
 		FsmGameObject[] gameObjectVariables = FsmVariables.GlobalVariables.GameObjectVariables;
 		foreach (FsmGameObject fsmGameObject in gameObjectVariables)
 		{
-			if (fsmGameObject != null && (bool)fsmGameObject.Value)
+			// Query the GameObject directly. Resolve normalizes to its Transform
+			// on a cache miss, so repeated switches avoid the Unity getter.
+			GameObject source = fsmGameObject?.Value;
+			if (ReferenceEquals(source, null)) continue;
+			PlayerSlot playerSlot = session.Resolve(source);
+			if (playerSlot != null && playerSlot != p && source)
 			{
-				PlayerSlot playerSlot = session.Resolve(fsmGameObject.Value.transform);
-				if (playerSlot != null && playerSlot != p)
-				{
-					globals.Add(new KeyValuePair<FsmGameObject, GameObject>(fsmGameObject, fsmGameObject.Value));
-					fsmGameObject.Value = session.Remap(fsmGameObject.Value, playerSlot, p);
-				}
+				globals.Add(new KeyValuePair<FsmGameObject, GameObject>(fsmGameObject, source));
+				fsmGameObject.Value = session.Remap(source, playerSlot, p);
 			}
 		}
 		FsmObject[] objectVariables = FsmVariables.GlobalVariables.ObjectVariables;
 		foreach (FsmObject fsmObject in objectVariables)
 		{
-			if (fsmObject == null || !fsmObject.Value)
-			{
-				continue;
-			}
-			Component component = fsmObject.Value as Component;
+			Component component = fsmObject?.Value as Component;
 			if (!component)
 			{
 				continue;
@@ -161,7 +158,7 @@ internal sealed class PlayerContext : IDisposable
 				UnityEngine.Object @object = Hooks.Mapped(component, p);
 				if ((bool)@object)
 				{
-					globalObjects.Add(new KeyValuePair<FsmObject, UnityEngine.Object>(fsmObject, fsmObject.Value));
+					globalObjects.Add(new KeyValuePair<FsmObject, UnityEngine.Object>(fsmObject, component));
 					fsmObject.Value = @object;
 				}
 			}

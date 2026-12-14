@@ -16,6 +16,15 @@ static class Program {
  static void At(float now,PlayerSlot p){Time.time=now;s.Dispatch(p);}
  static void Tick(PlayerSlot p)=>TimedRespawnRecovery.Tick(s,p,s.plugin.TimedRespawn.Value,s.plugin.RespawnSeconds.Value);
  static void Main(){
+  Party(2);var entrant=s.Players[1];TransitionVote.Entrants.Add(entrant);
+  Check(ProductionHud.WaitLine(entrant)=="P2 [RB]","Wrong controller or player on wait bar");
+  ActionKeys.Key="6";Check(ProductionHud.WaitLine(entrant)=="P2 [6]","Stale controller label after switching to keyboard");
+  ActionKeys.Key=null;Check(ProductionHud.WaitLine(entrant)=="","Unbound input showed a fictitious key");
+  ActionKeys.Key="RB";
+  Check(ProductionHud.Label(entrant,s.plugin)=="RB · wait.exit","Door prompt lacks assigned rescue button");
+  Check(ProductionHud.Label(s.Players[0],s.plugin)=="","Door prompt leaked to non-voter");
+  TransitionVote.Entrants.Clear();
+  Check(ProductionHud.Label(entrant,s.plugin)=="","Door prompt retained after cancellation");
   // All slots and supported rosters, exact boundary, genuine new death and
   // room rebuild both before and after the original deadline.
   for(int count=2;count<=8;count++)for(int slot=0;slot<count;slot++)foreach(float death in new[]{0f,10f,1000f}){

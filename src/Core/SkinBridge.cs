@@ -58,6 +58,28 @@ internal static class SkinBridge
 		}
 	}
 
+	private static readonly int mainTex = Shader.PropertyToID("_MainTex");
+	private static int checks, writes, skipped;
+
+	internal static void ResetMetrics() { checks = writes = skipped = 0; }
+
+	internal static string Report()
+	{
+		string report = "skin_checks=" + checks + " skin_writes=" + writes + " skin_culled=" + skipped;
+		ResetMetrics();
+		return report;
+	}
+
+	internal static void EnsureTexture(Renderer renderer, Texture texture)
+	{
+		checks++;
+		renderer.GetPropertyBlock(block);
+		if (block.GetTexture(mainTex) == texture) return;
+		block.SetTexture(mainTex, texture);
+		renderer.SetPropertyBlock(block);
+		writes++;
+	}
+
 	private static void BeforeRender(Camera camera)
 	{
 		Local8Runtime self = Plugin.Self;
@@ -65,26 +87,20 @@ internal static class SkinBridge
 		{
 			return;
 		}
+		int mask = camera ? camera.cullingMask : ~0;
 		foreach (PlayerSlot player in self.Session.Players)
 		{
 			if (!player.SkinApplied || !player.SkinRenderer || !player.SkinTexture)
 			{
 				continue;
 			}
-			if (SpecialSprite(player))
+			if ((mask & (1 << player.SkinRenderer.gameObject.layer)) == 0)
 			{
-				Suspend(player);
+				skipped++;
+				continue;
 			}
-			else if (!player.SkinSuspended)
-			{
-				player.SkinRenderer.GetPropertyBlock(block);
-				block.SetTexture("_MainTex", player.SkinTexture);
-				player.SkinRenderer.SetPropertyBlock(block);
-				if (player.Down || player.Hazard)
-				{
-					player.SkinRenderer.enabled = false;
-				}
-			}
+			ApplyCurrentAtlas(player);
+			if (player.Down || player.Hazard) player.SkinRenderer.enabled = false;
 		}
 	}
 
@@ -295,117 +311,130 @@ internal static class SkinBridge
 		return value;
 	}
 
-	private static bool SpecialSprite(PlayerSlot p)
+	private static tk2dSpriteCollectionData CollectionFor(tk2dSpriteAnimator animator, string clipName)
 	{
-		if (p == null || !p.Hero || (!p.Hero.IsDreamReturning && (!p.AcidAssistActive || !AcidSwimming.HasSwimClip(p))))
-		{
-			return false;
-		}
-		return true;
+		if (!animator) return null;
+		var clip = animator.GetClipByName(clipName);
+		if (clip?.frames == null || clip.frames.Length == 0) return null;
+		var collection = clip.frames[0]?.spriteCollection;
+		return collection;
 	}
 
-	private static void Suspend(PlayerSlot p)
+	// tk2d sets materialInst on each frame. Keep the native material and only
+	// override _MainTex on this renderer, including when a clip changes atlas.
+	private static void ApplyCurrentAtlas(PlayerSlot p)
 	{
-		if ((bool)p.SkinRenderer)
+		var collection = p.SkinSprite ? p.SkinSprite.Collection : null;
+		if (collection && p.SkinAtlases.TryGetValue(collection, out var texture) && texture)
 		{
-			tk2dSprite component = p.Hero.GetComponent<tk2dSprite>();
-			tk2dSpriteDefinition tk2dSpriteDefinition = (component ? component.GetCurrentSpriteDef() : null);
-			if (tk2dSpriteDefinition != null && (bool)tk2dSpriteDefinition.material && p.SkinRenderer.sharedMaterial == p.SkinMaterial)
+			EnsureTexture(p.SkinRenderer, texture);
+			return;
+		}
+
+		RestoreAtlas(p.SkinRenderer, p.SkinSprite, p.SkinOriginalProperties);
+	}
+
+	internal static void RestoreAtlas(Renderer renderer, tk2dSprite sprite, MaterialPropertyBlock original)
+	{
+		var definition = sprite && sprite.Collection ? sprite.GetCurrentSpriteDef() : null;
+		Material native = definition?.materialInst;
+		if (!native) native = definition?.material;
+		Texture texture = native ? native.mainTexture : null;
+		if (texture) EnsureTexture(renderer, texture);
+		else renderer.SetPropertyBlock(original);
+	}
+
+	private static bool Compatible(Texture texture, int width, int height)
+	{
+		// Allow scaled sheets, reject a failed LoadImage (2x2) or a wrong aspect.
+		return texture && texture.width > 2 && texture.height > 2
+			&& (long)texture.width * height == (long)texture.height * width;
+	}
+
+	private static void Register(PlayerSlot p, tk2dSpriteCollectionData collection, string file, int width, int height)
+	{
+		if (!collection || p.SkinAtlases.ContainsKey(collection)) return;
+		var texture = file == "Knight.png" ? p.SkinTexture : ImageTexture(p, file);
+		if (Compatible(texture, width, height)) p.SkinAtlases.Add(collection, texture);
+	}
+
+	private static void BindAtlases(PlayerSlot p, tk2dSpriteAnimator animator)
+	{
+		// Sprint and DG Warp share the dream gate collection. Wings use
+		// Wraiths, whereas Wings.png belongs to the acquisition cutscene.
+		Register(p, CollectionFor(animator, "Idle"), "Knight.png", 4096, 4096);
+		Register(p, CollectionFor(animator, "Sprint"), "Sprint.png", 512, 1024);
+		Register(p, CollectionFor(animator, "Slug Up"), "Unn.png", 1024, 1024);
+		Register(p, CollectionFor(animator, "Double Jump Wings 2"), "Wraiths.png", 2048, 2048);
+
+		foreach (var sprite in p.Hero.GetComponentsInChildren<tk2dSprite>(true))
+		{
+			if (!sprite || sprite == p.SkinSprite || !sprite.Collection) continue;
+			var collection = sprite.Collection;
+			if (!p.SkinAtlases.ContainsKey(collection))
 			{
-				p.SkinRenderer.sharedMaterial = tk2dSpriteDefinition.material;
+				switch (collection.spriteCollectionName)
+				{
+					case "Spell Effects": Register(p, collection, "VS.png", 2048, 2048); break;
+					case "Spell Effects Neutral": Register(p, collection, "VoidSpells.png", 2048, 2048); break;
+					default: continue;
+				}
 			}
-			p.SkinRenderer.GetPropertyBlock(block);
-			if (tk2dSpriteDefinition != null && (bool)tk2dSpriteDefinition.material && (bool)tk2dSpriteDefinition.material.mainTexture)
-			{
-				block.SetTexture("_MainTex", tk2dSpriteDefinition.material.mainTexture);
-			}
-			p.SkinRenderer.SetPropertyBlock(block);
-			p.SkinSuspended = true;
+			var renderer = sprite.GetComponent<Renderer>();
+			if (!renderer || !p.SkinAtlases.TryGetValue(collection, out var texture)) continue;
+			var effect = sprite.GetComponent<SkinEffect>() ?? sprite.gameObject.AddComponent<SkinEffect>();
+			effect.Bind(sprite, renderer, collection, texture);
+			p.SkinEffects.Add(effect);
 		}
 	}
 
 	internal static void Apply(PlayerSlot p)
 	{
-		if (p == null || !p.Hero)
-		{
-			return;
-		}
+		if (p == null || !p.Hero) return;
 		try
 		{
-			object obj = Find(p.SkinId);
-			if (obj == null)
+			// A fixed player selection needs no reflection or directory scan on
+			// the periodic tick. An empty selection follows Custom Knight live.
+			if (p.SkinApplied && !string.IsNullOrEmpty(p.SkinId) && p.SkinId == p.AppliedSkinId
+				&& p.SkinTexture && p.SkinSprite && p.SkinRenderer && p.SkinRenderer.gameObject == p.Hero.gameObject)
 			{
-				p.SkinApplied = false;
+				ApplyCurrentAtlas(p);
 				return;
 			}
-			string text = Id(obj);
-			Texture2D texture2D = Texture(obj);
-			if (!texture2D)
+			object skin = Find(p.SkinId);
+			var texture = Texture(skin);
+			if (!Compatible(texture, 4096, 4096))
 			{
-				p.SkinApplied = false;
+				if (p.SkinApplied) Release(p);
 				return;
 			}
-			Renderer renderer = p.Hero.GetComponent<Renderer>();
-			if (!renderer)
+			var id = Id(skin);
+			var renderer = p.Hero.GetComponent<Renderer>();
+			var sprite = p.Hero.GetComponent<tk2dSprite>();
+			if (!renderer || !sprite)
 			{
-				renderer = p.Hero.GetComponentInChildren<Renderer>(includeInactive: true);
-			}
-			if (!renderer)
-			{
-				p.SkinApplied = false;
+				Release(p);
 				return;
 			}
-			if (p.SkinApplied && SpecialSprite(p))
-			{
-				Suspend(p);
-				return;
-			}
-			if (!p.SkinApplied)
-			{
-				tk2dSprite component = p.Hero.GetComponent<tk2dSprite>();
-				tk2dSpriteDefinition tk2dSpriteDefinition = (component ? component.GetCurrentSpriteDef() : null);
-				if (tk2dSpriteDefinition != null && (bool)tk2dSpriteDefinition.material && p.Hero.IsDreamReturning)
-				{
-					return;
-				}
-			}
-			if (p.AppliedSkinId != text || p.SkinRenderer != renderer || p.SkinTexture != texture2D || !p.SkinMaterial)
+			if (!p.SkinApplied || p.AppliedSkinId != id || p.SkinRenderer != renderer
+				|| p.SkinTexture != texture || p.SkinSprite != sprite)
 			{
 				Release(p);
 				p.SkinRenderer = renderer;
-				p.SkinBaseMaterial = renderer.sharedMaterial;
-				p.SkinTexture = texture2D;
-				tk2dSprite component2 = p.Hero.GetComponent<tk2dSprite>();
-				tk2dSpriteDefinition tk2dSpriteDefinition2 = (component2 ? component2.GetCurrentSpriteDef() : null);
-				p.SkinSourceTexture = ((tk2dSpriteDefinition2 == null || !tk2dSpriteDefinition2.material) ? null : tk2dSpriteDefinition2.material.mainTexture);
+				p.SkinSprite = sprite;
+				p.SkinTexture = texture;
 				p.SkinOriginalProperties = new MaterialPropertyBlock();
 				renderer.GetPropertyBlock(p.SkinOriginalProperties);
-				if ((bool)p.SkinBaseMaterial)
-				{
-					p.SkinMaterial = new Material(p.SkinBaseMaterial);
-					p.SkinMaterial.name = "Local8 P" + (p.Index + 1) + " " + text;
-					p.SkinMaterial.mainTexture = texture2D;
-					if (p.SkinMaterial.HasProperty("_MainTex"))
-					{
-						p.SkinMaterial.SetTexture("_MainTex", texture2D);
-					}
-				}
-				p.AppliedSkinId = text;
-				Diagnostics.Write("SKIN APPLY P" + (p.Index + 1) + "=" + text + " tex=" + texture2D.width + "x" + texture2D.height + " renderer=" + renderer.name);
+				BindAtlases(p, p.Hero.GetComponent<tk2dSpriteAnimator>());
+				p.AppliedSkinId = id;
+				p.SkinApplied = true;
+				Diagnostics.Write("SKIN APPLY P" + (p.Index + 1) + "=" + id + " atlases=" + p.SkinAtlases.Count + " effects=" + p.SkinEffects.Count);
 			}
-			if ((bool)p.SkinMaterial && renderer.sharedMaterial != p.SkinMaterial)
-			{
-				renderer.sharedMaterial = p.SkinMaterial;
-			}
-			p.SkinSuspended = false;
-			renderer.GetPropertyBlock(block);
-			block.SetTexture("_MainTex", texture2D);
-			renderer.SetPropertyBlock(block);
-			p.SkinApplied = p.SkinMaterial;
+			ApplyCurrentAtlas(p);
 		}
 		catch (Exception ex)
 		{
-			p.SkinApplied = false;
+			Release(p);
 			if (Time.unscaledTime >= nextError)
 			{
 				nextError = Time.unscaledTime + 3f;
@@ -416,30 +445,18 @@ internal static class SkinBridge
 
 	internal static void Release(PlayerSlot p)
 	{
-		if (p != null)
-		{
-			if ((bool)p.SkinRenderer && (bool)p.SkinMaterial && p.SkinRenderer.sharedMaterial == p.SkinMaterial)
-			{
-				p.SkinRenderer.sharedMaterial = p.SkinBaseMaterial;
-			}
-			if ((bool)p.SkinRenderer && p.SkinOriginalProperties != null)
-			{
-				p.SkinRenderer.SetPropertyBlock(p.SkinOriginalProperties);
-			}
-			if ((bool)p.SkinMaterial)
-			{
-				UnityEngine.Object.Destroy(p.SkinMaterial);
-			}
-			p.SkinRenderer = null;
-			p.SkinMaterial = null;
-			p.SkinBaseMaterial = null;
-			p.SkinTexture = null;
-			p.SkinSourceTexture = null;
-			p.SkinOriginalProperties = null;
-			p.AppliedSkinId = null;
-			p.SkinApplied = false;
-			p.SkinSuspended = false;
-		}
+		if (p == null) return;
+		foreach (var effect in p.SkinEffects) if (effect) effect.Unbind();
+		p.SkinEffects.Clear();
+		p.SkinAtlases.Clear();
+		if (p.SkinRenderer && p.SkinOriginalProperties != null)
+			p.SkinRenderer.SetPropertyBlock(p.SkinOriginalProperties);
+		p.SkinRenderer = null;
+		p.SkinTexture = null;
+		p.SkinSprite = null;
+		p.SkinOriginalProperties = null;
+		p.AppliedSkinId = null;
+		p.SkinApplied = false;
 	}
 
 	internal static bool HasSkin(PlayerSlot p)
@@ -454,7 +471,7 @@ internal static class SkinBridge
 		{
 			return Name(obj);
 		}
-		return "Custom Knight no detectado";
+		return UiLocalization.Get("common.skin_missing");
 	}
 
 	internal static void Cycle(PlayerSlot p, int direction)

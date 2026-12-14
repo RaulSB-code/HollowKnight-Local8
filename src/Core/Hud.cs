@@ -132,6 +132,7 @@ internal static class Hud
 		Restore();
 		HudAssets.Release();
 		RoomWaitArt.Release();
+		waitStyle = null;
 		MaskDisplay.Clear();
 		SoulReserveBar.Release();
 		MenuTheme.Release();
@@ -163,6 +164,11 @@ internal static class Hud
 		if (!p.Connected)
 		{
 			return Charms.SanitizeLocalized("hud.no_device", "LOCAL8", "SIN DISPOSITIVO");
+		}
+		if (TransitionVote.CanLeaveDoor(p))
+		{
+			string key = ActionKeys.RescueBinding(p);
+			if (!string.IsNullOrEmpty(key)) return key + " · " + UiLocalization.Get("wait.exit");
 		}
 		if (CoopEnding.NeedsFocus(p))
 		{
@@ -579,7 +585,7 @@ internal static class Hud
 			if(MenuTheme.Card(card,Help("",UiLocalization.Get("menu.customize_tip")),selected==player.Index,player.Color))selected=player.Index;
 			MenuTheme.DeviceGlyph(new Rect(card.x+12,card.y+26,24,24),Controls.IsKeyboard(player.Device),player.Color);
 			MenuTheme.Text(new Rect(card.x+44,card.y+12,42,24),"P"+(player.Index+1),player.Color,20);
-			MenuTheme.Text(new Rect(card.x+91,card.y+12,card.width-106,24),string.IsNullOrEmpty(player.ProfileId)?player.DeviceName:PlayerProfiles.Display(player),MenuTheme.Paper,14);
+			MenuTheme.Text(new Rect(card.x+91,card.y+12,card.width-106,24),string.IsNullOrEmpty(player.ProfileId)?(Controls.IsKeyboard(player.Device)?UiLocalization.Get("input.keyboard"):player.DeviceName):PlayerProfiles.Display(player),MenuTheme.Paper,14);
 			string detail=player.Connected?(Controls.IsKeyboard(player.Device)?UiLocalization.Get("input.keyboard"):Controls.Label(player.Device)):UiLocalization.Get("players.disconnected").Trim();
 			MenuTheme.Text(new Rect(card.x+44,card.y+41,card.width-59,20),detail,MenuTheme.Muted,12);n++;
 		}
@@ -715,28 +721,71 @@ internal static class Hud
 		PerformanceMenu.Draw(plugin,cw,ref row);
 	}
 
+	private static GUIStyle waitStyle;
+	private static readonly GUIContent waitLine = new GUIContent();
+	private static readonly Color waitPaper = new Color(1f, .966f, .885f);
+	private static readonly Color waitGold = new Color(1f, .86f, .61f);
+
 	private static void TransitionBar(float w, float h)
 	{
-		if (TransitionVote.Pending)
+		if (!TransitionVote.Pending || Event.current.type != EventType.Repaint) return;
+		TransitionVote.Prompts(out var first, out var second);
+		TransitionVote.Tally(out int waiting, out int total);
+		if (waiting == 0) return;
+		var one = first == null ? "" : WaitHint(first);
+		var two = second == null ? "" : WaitHint(second);
+		if (one.Length == 0) { one = two; two = ""; }
+		DrawWait(w, h, waiting, total, TransitionVote.Progress, one, two);
+	}
+
+	private static string WaitHint(PlayerSlot p)
+	{
+		string key = ActionKeys.RescueBinding(p);
+		return string.IsNullOrEmpty(key) ? "" : "P" + (p.Index + 1) + " [" + key + "]";
+	}
+
+	private static void DrawWait(float w, float h, int waiting, int total, float progress, string one, string two)
+	{
+		if (waitStyle == null)
+			waitStyle = new GUIStyle(GUIStyle.none) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip };
+		float width = Mathf.Min(280f, w - 46f);
+		float x = w - width - 23f;
+		float y = h - (two.Length > 0 ? 145f : 123f);
+		string lang = RoleText.Language;
+		waitStyle.font = RoomWaitArt.CaptionFont(lang);
+		MenuArt.Draw(new Rect(x, y, width, 31f), MenuArt.Header, waitGold);
+		string title = UiLocalization.Get("hud.waiting_bar").TrimEnd() + " · " + waiting + " / " + total;
+		WaitText(x, y + 32f, width, title, 18);
+		float rail = width - 36f;
+		Box(new Rect(x + 18f, y + 65f, rail, 2.5f), new Color(.56f, .61f, .66f, .58f));
+		Box(new Rect(x + 18f, y + 65f, rail * progress, 2.5f), waitPaper);
+		if (one.Length == 0) return;
+		string action = UiLocalization.Get("wait.return");
+		if (two.Length == 0)
 		{
-			float num = Mathf.Min(222f, w * 0.23f);
-			float num2 = w - num - 23f;
-			float num3 = h - 92f;
-			RoomWaitArt.Draw(new Rect(num2 - 8f, num3 - 27f, num + 16f, 83f));
-			GUI.Label(new Rect(num2, num3 - 8f, num, 22f), Charms.SanitizeLocalized("hud.waiting_bar", "LOCAL8", "ESPERANDO  ") + TransitionVote.Count, new GUIStyle(small)
-			{
-				font = RoomWaitArt.GameFont,
-				alignment = TextAnchor.MiddleCenter,
-				fontSize = 13,
-				fontStyle = FontStyle.Bold,
-				normal = 
-				{
-					textColor = new Color(0.94f, 0.94f, 0.9f)
-				}
-			});
-			Box(new Rect(num2 + 28f, num3 + 23f, num - 56f, 2f), new Color(0.62f, 0.67f, 0.76f, 0.85f));
-			Box(new Rect(num2 + 28f, num3 + 23f, (num - 56f) * TransitionVote.Progress, 2f), new Color(0.97f, 0.97f, 1f));
+			WaitText(x, y + 71f, width, one.Insert(one.IndexOf(' '), " · " + action), 18);
+			return;
 		}
+		WaitText(x, y + 71f, width, action, 18);
+		float cell = (width - 16f) * .5f;
+		WaitText(x + 8f, y + 93f, cell, one, 18);
+		WaitText(x + 8f + cell, y + 93f, cell, two, 18);
+	}
+
+	private static void WaitText(float x, float y, float width, string text, int size)
+	{
+		waitLine.text = text;
+		waitStyle.fontSize = size;
+		while (waitStyle.fontSize > 11)
+		{
+			var measured = waitStyle.CalcSize(waitLine);
+			if (measured.x <= width - 4f && measured.y <= 24f) break;
+			waitStyle.fontSize--;
+		}
+		waitStyle.normal.textColor = Color.black;
+		GUI.Label(new Rect(x + 1f, y + 1f, width, 24f), waitLine, waitStyle);
+		waitStyle.normal.textColor = waitPaper;
+		GUI.Label(new Rect(x, y, width, 24f), waitLine, waitStyle);
 	}
 
 	private static void JoiningBar(CoopSession s, float w, float h)

@@ -83,6 +83,7 @@ internal sealed class PlayerSlot
 	internal bool HeroBoxInactive;
 
 	internal float ReserveClock;
+	internal int LastReserve = -1;
 
 	internal float NextSafeCheck;
 
@@ -100,17 +101,13 @@ internal sealed class PlayerSlot
 
 	internal Renderer SkinRenderer;
 
-	internal Material SkinMaterial;
-
-	internal Material SkinBaseMaterial;
-
 	internal MaterialPropertyBlock SkinOriginalProperties;
 
 	internal Texture2D SkinTexture;
 
-	internal Texture SkinSourceTexture;
-
-	internal bool SkinSuspended;
+	internal tk2dSprite SkinSprite;
+	internal readonly Dictionary<tk2dSpriteCollectionData, Texture> SkinAtlases = new();
+	internal readonly List<SkinEffect> SkinEffects = new();
 
 	internal Vector3 LastHazardPosition;
 

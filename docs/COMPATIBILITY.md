@@ -2,7 +2,7 @@
 
 Hollow Knight 8-Player Co-op is being developed with compatibility with other Hollow Knight mods in mind.
 
-Current target: **Hollow Knight 1.5.78.11833**, matching Modding API, candidate **v0.11.2**. Existing settings/save identifiers are preserved.
+Current target: **Hollow Knight 1.5.78.11833**, matching Modding API, release **v0.11.3**. Existing settings/save identifiers are preserved.
 
 Compatibility can vary because larger mods may introduce custom rooms, enemies, bosses, interactions and scripted sequences that were not designed for multiple local players.
 
@@ -42,4 +42,4 @@ Pale Court has extra safeguards for cloned actor initialization, actor-owned Blo
 
 ## Validation limits
 
-Two-to-four-player gameplay logs informed recent fixes. Automated hosts cover up to eight slots, but full native room/controller/GPU behavior and every mod combination have not been verified. The v0.11.2 component fixes have controlled-test coverage and await wider native gameplay reports.
+Two-to-four-player gameplay logs informed recent fixes. Automated hosts cover up to eight slots, but full native room/controller/GPU behavior and every mod combination have not been verified. The v0.11.3 component fixes have controlled-test coverage and await wider native gameplay reports.

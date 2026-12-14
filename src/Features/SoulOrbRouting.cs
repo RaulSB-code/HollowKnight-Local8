@@ -124,10 +124,19 @@ internal static class SoulOrbRouting
     }
     internal static PlayerSlot Resolve(Fsm f)
     {
-        if (!Totem(f)) return null;
-        if (contact != null && contact.Source == f.GameObject && contact.Owner.Valid) return contact.Owner.Player;
-        if (!totems.TryGetValue(f.GameObject, out var owner) || !owner.Valid) return null;
-        return owner.Player;
+        // Called for every PlayMaker update. Only a live hit or a previously
+        // accepted source can own delayed orbs. Avoid reading Unity names
+        // and comparing strings for all the unrelated actors in the room.
+        if (f == null || (contact == null && totems.Count == 0)) return null;
+        var source = f.GameObject;
+        if (!source) return null;
+        var owner = contact != null && contact.Source == source ? contact.Owner : null;
+        if (owner == null || !owner.Valid)
+        {
+            if (!totems.TryGetValue(source, out owner) || !owner.Valid) return null;
+        }
+        // Keep the live check for pooled/renamed objects and sibling FSMs.
+        return Totem(f) ? owner.Player : null;
     }
 
     private static void Enable(On.SoulOrb.orig_OnEnable orig, SoulOrb self)

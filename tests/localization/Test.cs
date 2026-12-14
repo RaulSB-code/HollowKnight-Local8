@@ -12,6 +12,10 @@ static class Test {
     string key=cells[0].Substring(3);
     for(int i=0;i<10;i++){
      Language.Language.Code=languages[i];
+     if(key.StartsWith("notice.")) {
+      var text=string.Format(UiLocalization.Get(key),3,"Gamepad");
+      Check(!text.Contains("{")&&!text.Contains("}"),"Unresolved notice "+key);
+     }
      Check(!string.IsNullOrWhiteSpace(cells[i+1]),"Empty translation "+key+" "+languages[i]);
      Check(Charms.SanitizeLocalized(key,"LOCAL8","SPANISH FALLBACK") == cells[i+1],"Actual resolver bypasses resource: "+key+" "+languages[i]);
      Check(Charms.SanitizeLocalized(key,"UI","native text") == "native text","Mod translation overwrites native UI");

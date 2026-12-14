@@ -31,9 +31,15 @@ static partial class Test {
   var pads=Enumerable.Range(0,8).Select(i=>Pad("DualSense "+i)).ToArray();
   var s=NativeStart("Auto",pads);
   var input=GameManager.instance.inputHandler;
+  Press(s,pads[1]);s.Refresh();var intactGuest=s.Players[1].Actions;
   input.Native_MapControllerButtons(GamepadType.PS4);
   Check(Directions(s.Primary.Actions).All(a=>!a.Bindings.OfType<DeviceBindingSource>().Any()),"negative control did not reproduce loss of P1 pad directions");
   Check(s.Primary.Actions.jump.Bindings.OfType<DeviceBindingSource>().Any(),"negative control did not retain P1 buttons");
+  InputManager.ActiveDevice=pads[1];s.Refresh();
+  Check(input.inputActions==s.Primary.Actions&&s.Primary.Actions.Device==pads[0]&&s.Players[1].Actions==intactGuest,"repair stole guest pad");
+  Check(Directions(s.Primary.Actions).All(a=>a.Bindings.OfType<DeviceBindingSource>().Any()),"damaged pad directions not rebuilt");
+  s.Primary.Actions.Device=pads[1];s.Refresh();
+  Check(s.Primary.Actions.Device==pads[0]&&s.Players[1].Actions==intactGuest,"device drift not repaired");
   End(s);
 
   ControllerMappingIsolation.Install();ControllerMappingIsolation.Install();

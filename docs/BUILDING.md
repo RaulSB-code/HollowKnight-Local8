@@ -1,10 +1,10 @@
-# Building Hollow Knight 8-Player Co-op v0.11.2
+# Building Hollow Knight 8-Player Co-op v0.11.3
 
-This is the complete source for v0.11.2, including the tested test1–test17 corrections. Runtime version is `0.11.2`; assembly/file/ModLinks version is `0.11.2.0`. No previous mod DLL is a build input.
+This is the complete source for v0.11.3, including the changes tested in previews 1 through 6. Runtime version is `0.11.3`; assembly/file/ModLinks version is `0.11.3.0`. No previous mod DLL is a build input.
 
 ## Canonical release build
 
-Requirements: Python 3, **.NET SDK 8.0.408**, and the matching Modding API-patched **Hollow Knight 1.5.78.11833** `hollow_knight_Data/Managed` directory. Game/API assemblies are not redistributed.
+Requirements: Python 3, **.NET SDK 8.0.428**, and the matching Modding API-patched **Hollow Knight 1.5.78.11833** `hollow_knight_Data/Managed` directory. Game/API assemblies are not redistributed.
 
 ```bash
 python build.py --managed "YOUR_HOLLOW_KNIGHT_MANAGED_DIRECTORY"
@@ -22,6 +22,6 @@ The reference directory must include the matching `Assembly-CSharp.dll`, `MMHOOK
 
 ## Controlled tests
 
-The `tests/` runners accept `--dotnet`; some also require `--managed` for reference-contract or native-IL checks. These hosts execute production methods with explicit doubles, not Unity gameplay. See [validation](VALIDATION_v0.11.2.md). Input checks include `primary_controller` and `controller_native`; 37 suites cover the documented controlled component paths.
+The `tests/` runners accept `--dotnet`; some also require `--managed` for reference-contract or native-IL checks. These hosts execute production methods with explicit doubles, not Unity gameplay. See [validation](VALIDATION_v0.11.3.md). Input checks include `primary_controller` and `controller_native`; 38 suites cover the documented controlled component paths.
 
 Do not commit local reference paths, game libraries, `LocalBuildProperties.props`, `bin`, `obj`, `artifacts`, PDBs, response files or user logs.

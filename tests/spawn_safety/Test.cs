@@ -52,6 +52,14 @@ static partial class Test {
   second.SpawnPending=true;Check(!SpawnSafety.Living(s,p,out at),"unfinished clone was used as landing anchor");second.SpawnPending=false;
   ArenaGather.Rule=v=>v.x<20;Check(!SpawnSafety.Living(s,p,out at),"landing crossed active encounter bounds");
   s=Start();p=Guest(s);s.Primary.Down=true;s.HasArrival=true;s.Arrival=new(10,3.02f);Check(SpawnSafety.Join(s,p,out at)&&s.IsSafe(at,p),"downed native P1 arrival proxy stranded parked living guests");
+  s.Arrival=new(10,31);Terrain(6,33,14,34);Check(!s.IsSafe(s.Arrival,p),"airborne negative control is grounded");
+  ArenaGather.Rule=v=>v.y>6;Check(!SpawnSafety.Join(s,p,out at),"proxy left arena");
+  ArenaGather.Rule=v=>true;s.Resume(p);var landing=s.plugin.Routines.Last();
+  Check(landing.MoveNext()&&landing.MoveNext()&&!landing.MoveNext(),"proxy arrival could not finish spawn");
+  Check(p.Ready&&s.Primary.Down&&s.IsSafe(p.Hero.transform.position,p),"airborne P1 stranded P2 or revived P1");
+  s=Start(false);p=Guest(s);s.Primary.Down=true;s.HasArrival=true;s.Arrival=new(10,8);
+  Check(!SpawnSafety.Join(s,p,out at),"proxy allowed bottomless pit");
+  Terrain(0,0,100,2);
   s.HasArrival=false;Check(!SpawnSafety.Join(s,p,out at),"dead P1 corpse used without current-room native arrival");
   s=Start(false);p=Guest(s);s.Primary.HasSafePoint=true;s.Primary.SafePoint=new(15,3.02f);Terrain(13,0,17,2);Check(SpawnSafety.Join(s,p,out at)&&at==s.Primary.SafePoint,"verified nearby safe point was ignored");
   s.Primary.SafePoint=new(50,3.02f);Check(!SpawnSafety.Join(s,p,out at),"join used distant stale point outside local region");
